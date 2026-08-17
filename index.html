@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ludo Royale - Pro Edition</title>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    
+    :root {
+      --bg-radial: radial-gradient(circle at center, #1b1b2f 0%, #080811 100%);
+      --glass-bg: rgba(255, 255, 255, 0.04);
+      --glass-border: rgba(255, 255, 255, 0.1);
+      --text-main: #ffffff;
+      --text-sub: #a4b0be;
+      --card-bg: rgba(255, 255, 255, 0.06);
+      --board-bg: #ffffff;
+    }
+
+    body.theme-wooden {
+      --bg-radial: radial-gradient(circle at center, #3d2314 0%, #1a0f08 100%);
+      --glass-bg: rgba(210, 166, 121, 0.12);
+      --glass-border: rgba(210, 166, 121, 0.25);
+      --text-main: #f5e6d3;
+      --text-sub: #d0b89e;
+      --card-bg: rgba(100, 60, 30, 0.35);
+      --board-bg: #f4e8c1;
+    }
+
+    body.theme-light {
+      --bg-radial: radial-gradient(circle at center, #f1f5f9 0%, #e2e8f0 100%);
+      --glass-bg: rgba(255, 255, 255, 0.85);
+      --glass-border: rgba(0, 0, 0, 0.12);
+      --text-main: #0f172a;
+      --text-sub: #64748b;
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --board-bg: #ffffff;
+    }
+
+    body {
+      background: var(--bg-radial);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+      transition: background 0.3s, color 0.3s;
+      touch-action: manipulation;
+    }
+
+    #game-container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      padding: 16px;
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      width: 100%;
+      max-width: 480px;
+      transition: transform 0.1s ease;
+    }
+
+    .shake { animation: screenShake 0.35s cubic-bezier(.36,.07,.19,.97) both; }
+    @keyframes screenShake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+
+    header { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    header h1 {
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, #ff4757, #ffa502, #2ed573, #1e90ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      width: 100%;
+      gap: 6px;
+    }
+
+    select, button {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 11px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      width: 100%;
+    }
+    .player-card {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 6px 2px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.4;
+      transition: all 0.3s ease;
+    }
+    .player-card.active-red { background: rgba(255, 71, 87, 0.25); border-color: #ff4757; color: #ff4757; opacity: 1; box-shadow: 0 0 12px rgba(255, 71, 87, 0.5); }
+    .player-card.active-green { background: rgba(46, 213, 115, 0.25); border-color: #2ed573; color: #2ed573; opacity: 1; box-shadow: 0 0 12px rgba(46, 213, 115, 0.5); }
+    .player-card.active-yellow { background: rgba(255, 165, 2, 0.25); border-color: #ffa502; color: #ffa502; opacity: 1; box-shadow: 0 0 12px rgba(255, 165, 2, 0.5); }
+    .player-card.active-blue { background: rgba(30, 144, 255, 0.25); border-color: #1e90ff; color: #1e90ff; opacity: 1; box-shadow: 0 0 12px rgba(30, 144, 255, 0.5); }
+
+    #status-panel {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--glass-border);
+      padding: 6px 14px;
+      border-radius: 12px;
+    }
+    #turn-text { font-size: 13px; font-weight: 700; }
+    #timer { font-size: 12px; font-weight: 800; color: #ffa502; }
+
+    /* 3D DICE */
+    .dice-container { width: 40px; height: 40px; perspective: 300px; cursor: pointer; }
+    .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.25); }
+    .face { position: absolute; width: 40px; height: 40px; background: #ffffff; border: 1px solid #ccc; border-radius: 8px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 3px; }
+    .dot { background: #2f3542; border-radius: 50%; margin: auto; width: 5px; height: 5px; }
+    .face-1 { transform: translateZ(20px); } .face-2 { transform: rotateY(180deg) translateZ(20px); }
+    .face-3 { transform: rotateY(-90deg) translateZ(20px); } .face-4 { transform: rotateY(90deg) translateZ(20px); }
+    .face-5 { transform: rotateX(-90deg) translateZ(20px); } .face-6 { transform: rotateX(90deg) translateZ(20px); }
+    .f1 .dot:nth-child(1) { grid-area: 2 / 2; }
+    .f2 .dot:nth-child(1) { grid-area: 1 / 1; } .f2 .dot:nth-child(2) { grid-area: 3 / 3; }
+    .f3 .dot:nth-child(1) { grid-area: 1 / 1; } .f3 .dot:nth-child(2) { grid-area: 2 / 2; } .f3 .dot:nth-child(3) { grid-area: 3 / 3; }
+    .f4 .dot:nth-child(1) { grid-area: 1 / 1; } .f4 .dot:nth-child(2) { grid-area: 1 / 3; } .f4 .dot:nth-child(3) { grid-area: 3 / 1; } .f4 .dot:nth-child(4) { grid-area: 3 / 3; }
+    .f5 .dot:nth-child(1) { grid-area: 1 / 1; } .f5 .dot:nth-child(2) { grid-area: 1 / 3; } .f5 .dot:nth-child(3) { grid-area: 2 / 2; } .f5 .dot:nth-child(4) { grid-area: 3 / 1; } .f5 .dot:nth-child(5) { grid-area: 3 / 3; }
+    .f6 .dot:nth-child(1) { grid-area: 1 / 1; } .f6 .dot:nth-child(2) { grid-area: 1 / 3; } .f6 .dot:nth-child(3) { grid-area: 2 / 1; } .f6 .dot:nth-child(4) { grid-area: 2 / 3; } .f6 .dot:nth-child(5) { grid-area: 3 / 1; } .f6 .dot:nth-child(6) { grid-area: 3 / 3; }
+
+    canvas { border-radius: 16px; cursor: pointer; background-color: var(--board-bg); width: 100%; aspect-ratio: 1 / 1; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    
+    /* HISTORY LOG PANEL */
+    #log-container {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      height: 48px;
+      overflow-y: auto;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+    }
+    .log-item { animation: fadeIn 0.2s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+
+    #winner-modal { position: absolute; inset: 0; background: rgba(8, 8, 17, 0.94); backdrop-filter: blur(12px); border-radius: 20px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 100; }
+    #winner-modal h2 { font-size: 26px; font-weight: 900; }
+  </style>
+</head>
+<body class="theme-neon">
+
+  <div id="game-container">
+    <header>
+      <h1>LUDO ROYALE</h1>
+    </header>
+
+    <div class="controls-bar">
+      <select id="mode-select" onchange="resetGame()">
+        <option value="4P_HUMAN">4 Local Players</option>
+        <option value="1V_BOT">1 vs 3 Bots</option>
+        <option value="2P_HUMAN">2 Players (Red/Yellow)</option>
+      </select>
+      <select id="ai-select" onchange="resetGame()">
+        <option value="HARD">AI: Hard</option>
+        <option value="MEDIUM">AI: Medium</option>
+        <option value="EASY">AI: Easy</option>
+      </select>
+      <select id="theme-select" onchange="changeTheme(this.value)">
+        <option value="theme-neon">Neon Dark</option>
+        <option value="theme-wooden">Classic Wood</option>
+        <option value="theme-light">Minimal Light</option>
+      </select>
+    </div>
+
+    <div class="players-grid">
+      <div id="card-RED" class="player-card active-red">🔴 RED</div>
+      <div id="card-GREEN" class="player-card">🟢 GREEN</div>
+      <div id="card-YELLOW" class="player-card">🟡 YELLOW</div>
+      <div id="card-BLUE" class="player-card">🔵 BLUE</div>
+    </div>
+
+    <div id="status-panel">
+      <div id="turn-text" style="color: #ff4757;">Red's Turn</div>
+      <div id="timer">⏱️ 10s</div>
+      <div class="dice-container" onclick="rollDice()">
+        <div id="dice-cube" class="cube">
+          <div class="face face-1 f1"><div class="dot"></div></div>
+          <div class="face face-2 f2"><div class="dot"></div><div class="dot"></div></div>
+          <div class="face face-3 f3"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+          <div class="face face-4 f4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+          <div class="face face-5 f5"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+          <div class="face face-6 f6"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="ludoBoard" width="450" height="450"></canvas>
+    
+    <div id="log-container">
+      <div class="log-item">Click the 3D dice to start!</div>
+    </div>
+
+    <div id="winner-modal">
+      <h2 id="winner-text">🎉 RED WINS! 🎉</h2>
+      <button onclick="resetGame()" style="padding: 10px 20px; font-size: 14px;">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    // --- SYNTHESIZED AUDIO & DYNAMIC PITCH ENGINE ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const audio = new AudioCtx();
+
+    function triggerHaptic() { if (navigator.vibrate) navigator.vibrate(30); }
+
+    function triggerShake() {
+      const el = document.getElementById('game-container');
+      el.classList.remove('shake');
+      void el.offsetWidth; // Force reflow
+      el.classList.add('shake');
+    }
+
+    function playSound(type, stepIndex = 0) {
+      if (audio.state === 'suspended') audio.resume();
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.connect(gain); gain.connect(audio.destination);
+      const now = audio.currentTime;
+
+      if (type === 'dice') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(420, now + 0.15);
+        gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === 'step') {
+        // Dynamic pitch scaling per step
+        const baseFreq = 260 + (stepIndex * 35);
+        osc.type = 'sine'; osc.frequency.setValueAtTime(baseFreq, now); osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.7, now + 0.08);
+        gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.start(now); osc.stop(now + 0.08);
+      } else if (type === 'capture') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(120, now + 0.35);
+        gain.gain.setValueAtTime(0.45, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now); osc.stop(now + 0.35);
+      } else if (type === 'star') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.1);
+        gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        osc.start(now); osc.stop(now + 0.25);
+      }
+    }
+
+    // --- GAME ENGINE & SETUP ---
+    const canvas = document.getElementById('ludoBoard'), ctx = canvas.getContext('2d');
+    const size = 450, cellSize = size / 15;
+    let players = ['RED', 'GREEN', 'YELLOW', 'BLUE'];
+    let playerIdx = 0, currentPlayer = players[playerIdx];
+    let diceValue = 1, hasRolled = false, isAnimating = false, winner = null;
+    let consecutiveSixes = 0, timerVal = 10, timerInterval = null;
+    let pulseAngle = 0, hoveredPawn = null;
+
+    const colorHex = { RED: '#ff4757', GREEN: '#2ed573', YELLOW: '#ffa502', BLUE: '#1e90ff' };
+    const safeTiles = [0, 8, 13, 21, 26, 34, 39, 47];
+
+    const mainPath = [
+      [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],
+      [0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],
+      [8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],
+      [14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+    ];
+
+    const homePaths = {
+      RED: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]], GREEN: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+      YELLOW: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]], BLUE: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+    };
+
+    const startOffsets = { RED: 0, GREEN: 13, YELLOW: 26, BLUE: 39 };
+    const basePositions = {
+      RED: [[1.5,1.5],[1.5,3.5],[3.5,1.5],[3.5,3.5]], GREEN: [[1.5,10.5],[1.5,12.5],[3.5,10.5],[3.5,12.5]],
+      YELLOW: [[10.5,10.5],[10.5,12.5],[12.5,10.5],[12.5,12.5]], BLUE: [[10.5,1.5],[10.5,3.5],[12.5,1.5],[12.5,3.5]]
+    };
+
+    let pawns = {};
+
+    function initPawns() {
+      pawns = {};
+      ['RED', 'GREEN', 'YELLOW', 'BLUE'].forEach(pl => {
+        pawns[pl] = Array.from({ length: 4 }, (_, i) => ({
+          id: i, pos: -1, isBase: true, isHome: false, renderPos: basePositions[pl][i]
+        }));
+      });
+    }
+
+    function addLog(msg) {
+      const logBox = document.getElementById('log-container');
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      item.innerText = msg;
+      logBox.appendChild(item);
+    }
+
+    function changeTheme(themeName) { document.body.className = themeName; drawBoard(); }
+
+    function resetGame() {
+      clearInterval(timerInterval);
+      const mode = document.getElementById('mode-select').value;
+      players = mode === '2P_HUMAN' ? ['RED', 'YELLOW'] : ['RED', 'GREEN', 'YELLOW', 'BLUE'];
+      playerIdx = 0; currentPlayer = players[0];
+      hasRolled = false; isAnimating = false; winner = null; consecutiveSixes = 0; hoveredPawn = null;
+      document.getElementById('winner-modal').style.display = 'none';
+      document.getElementById('log-container').innerHTML = '';
+      addLog('New game started! Roll to play.');
+      initPawns(); updateTurnUI(); resetTimer(); drawBoard();
+    }
+
+    // --- TIMERS ---
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerVal = 10;
+      document.getElementById('timer').innerText = `⏱️ ${timerVal}s`;
+      timerInterval = setInterval(() => {
+        if (isAnimating || winner) return;
+        timerVal--;
+        document.getElementById('timer').innerText = `⏱️ ${timerVal}s`;
+        if (timerVal <= 0) {
+          addLog(`⏰ ${currentPlayer} timed out!`);
+          switchTurn();
+        }
+      }, 1000);
+    }
+
+    // --- BOARD DRAWING & ANIMATION LOOP ---
+    function drawBoard() {
+      ctx.clearRect(0, 0, size, size);
+
+      ctx.fillStyle = colorHex.RED; ctx.fillRect(0, 0, cellSize*6, cellSize*6);
+      ctx.fillStyle = colorHex.GREEN; ctx.fillRect(cellSize*9, 0, cellSize*6, cellSize*6);
+      ctx.fillStyle = colorHex.YELLOW; ctx.fillRect(cellSize*9, cellSize*9, cellSize*6, cellSize*6);
+      ctx.fillStyle = colorHex.BLUE; ctx.fillRect(0, cellSize*9, cellSize*6, cellSize*6);
+
+      ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--board-bg');
+      roundRect(ctx, cellSize, cellSize, cellSize*4, cellSize*4, 12);
+      roundRect(ctx, cellSize*10, cellSize, cellSize*4, cellSize*4, 12);
+      roundRect(ctx, cellSize*10, cellSize*10, cellSize*4, cellSize*4, 12);
+      roundRect(ctx, cellSize, cellSize*10, cellSize*4, cellSize*4, 12);
+
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 15; i++) {
+        ctx.beginPath(); ctx.moveTo(i*cellSize, 0); ctx.lineTo(i*cellSize, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i*cellSize); ctx.lineTo(size, i*cellSize); ctx.stroke();
+      }
+
+      ctx.fillStyle = '#ff6b81'; for (let i=1; i<=5; i++) ctx.fillRect(i*cellSize, 7*cellSize, cellSize, cellSize);
+      ctx.fillStyle = '#7bed9f'; for (let i=1; i<=5; i++) ctx.fillRect(7*cellSize, i*cellSize, cellSize, cellSize);
+      ctx.fillStyle = '#eccc68'; for (let i=9; i<=13; i++) ctx.fillRect(i*cellSize, 7*cellSize, cellSize, cellSize);
+      ctx.fillStyle = '#70a1ff'; for (let i=9; i<=13; i++) ctx.fillRect(7*cellSize, i*cellSize, cellSize, cellSize);
+
+      ctx.fillStyle = colorHex.RED; ctx.fillRect(1*cellSize, 6*cellSize, cellSize, cellSize);
+      ctx.fillStyle = colorHex.GREEN; ctx.fillRect(8*cellSize, 1*cellSize, cellSize, cellSize);
+      ctx.fillStyle = colorHex.YELLOW; ctx.fillRect(13*cellSize, 8*cellSize, cellSize, cellSize);
+      ctx.fillStyle = colorHex.BLUE; ctx.fillRect(6*cellSize, 13*cellSize, cellSize, cellSize);
+
+      safeTiles.forEach(idx => {
+        const [r, c] = mainPath[idx];
+        drawStar((c+0.5)*cellSize, (r+0.5)*cellSize, 5, cellSize*0.25, cellSize*0.12, '#f1c40f');
+      });
+
+      ctx.fillStyle = colorHex.RED; ctx.beginPath(); ctx.moveTo(6*cellSize, 6*cellSize); ctx.lineTo(7.5*cellSize, 7.5*cellSize); ctx.lineTo(6*cellSize, 9*cellSize); ctx.fill();
+      ctx.fillStyle = colorHex.GREEN; ctx.beginPath(); ctx.moveTo(6*cellSize, 6*cellSize); ctx.lineTo(7.5*cellSize, 7.5*cellSize); ctx.lineTo(9*cellSize, 6*cellSize); ctx.fill();
+      ctx.fillStyle = colorHex.YELLOW; ctx.beginPath(); ctx.moveTo(9*cellSize, 6*cellSize); ctx.lineTo(7.5*cellSize, 7.5*cellSize); ctx.lineTo(9*cellSize, 9*cellSize); ctx.fill();
+      ctx.fillStyle = colorHex.BLUE; ctx.beginPath(); ctx.moveTo(6*cellSize, 9*cellSize); ctx.lineTo(7.5*cellSize, 7.5*cellSize); ctx.lineTo(9*cellSize, 9*cellSize); ctx.fill();
+
+      drawPathTracing();
+      drawPawnHighlights();
+      drawPawns();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x+r, y); ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+      ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h); ctx.lineTo(x+r, y+h);
+      ctx.quadraticCurveTo(x, y+h, x, y+h-r); ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y); ctx.closePath(); ctx.fill();
+    }
+
+    function drawStar(cx, cy, spikes, outerRadius, innerRadius, color) {
+      let rot = Math.PI / 2 * 3, x = cx, y = cy, step = Math.PI / spikes;
+      ctx.beginPath(); ctx.moveTo(cx, cy - outerRadius);
+      for (let i = 0; i < spikes; i++) {
+        x = cx + Math.cos(rot) * outerRadius; y = cy + Math.sin(rot) * outerRadius; ctx.lineTo(x, y); rot += step;
+        x = cx + Math.cos(rot) * innerRadius; y = cy + Math.sin(rot) * innerRadius; ctx.lineTo(x, y); rot += step;
+      }
+      ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+    }
+
+    function getGridCoords(player, pos, isBase, isHome, id) {
+      if (isBase) return basePositions[player][id];
+      if (isHome) return [7, 7];
+      if (pos < 51) return mainPath[(pos + startOffsets[player]) % 52];
+      return homePaths[player][pos - 51] || [7, 7];
+    }
+
+    // --- VISUAL PATH TRACING & PULSING CUES ---
+    function drawPawnHighlights() {
+      if (!hasRolled || isAnimating) return;
+      pulseAngle += 0.08;
+      const pulseSize = Math.sin(pulseAngle) * 3;
+
+      pawns[currentPlayer].forEach(p => {
+        if (isValidMove(p, diceValue)) {
+          const [r, c] = p.renderPos;
+          ctx.beginPath(); 
+          ctx.arc((c+0.5)*cellSize, (r+0.5)*cellSize, cellSize*0.42 + pulseSize, 0, Math.PI*2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+        }
+      });
+      requestAnimationFrame(drawBoard);
+    }
+
+    function drawPathTracing() {
+      if (!hoveredPawn || !hasRolled || isAnimating) return;
+      if (!isValidMove(hoveredPawn, diceValue)) return;
+
+      const steps = diceValue;
+      ctx.fillStyle = colorHex[currentPlayer];
+
+      if (hoveredPawn.isBase && steps === 6) {
+        const [r, c] = getGridCoords(currentPlayer, 0, false, false, hoveredPawn.id);
+        ctx.beginPath(); ctx.arc((c+0.5)*cellSize, (r+0.5)*cellSize, cellSize*0.2, 0, Math.PI*2); ctx.fill();
+        return;
+      }
+
+      for (let s = 1; s <= steps; s++) {
+        const targetPos = hoveredPawn.pos + s;
+        if (targetPos <= 56) {
+          const [r, c] = getGridCoords(currentPlayer, targetPos, false, false, hoveredPawn.id);
+          ctx.beginPath();
+          ctx.arc((c+0.5)*cellSize, (r+0.5)*cellSize, s === steps ? cellSize*0.28 : cellSize*0.12, 0, Math.PI*2);
+          ctx.fill();
+          if (s === steps) {
+            ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+          }
+        }
+      }
+    }
+
+    function drawPawns() {
+      const groups = {};
+      players.forEach(pl => {
+        pawns[pl].forEach(p => {
+          const key = `${p.renderPos[0]}_${p.renderPos[1]}`;
+          if (!groups[key]) groups[key] = [];
+          groups[key].push({ player: pl, pawn: p });
+        });
+      });
+
+      Object.values(groups).forEach(stack => {
+        const count = stack.length;
+        stack.forEach((item, idx) => {
+          const [row, col] = item.pawn.renderPos;
+          let x = (col + 0.5) * cellSize, y = (row + 0.5) * cellSize;
+          
+          if (count > 1) {
+            const offset = (idx - (count - 1) / 2) * 6;
+            x += offset; y += offset;
+          }
+
+          ctx.beginPath(); ctx.arc(x + 2, y + 3, cellSize * 0.3, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+
+          ctx.beginPath(); ctx.arc(x, y, cellSize * 0.3, 0, Math.PI * 2);
+          ctx.fillStyle = colorHex[item.player]; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+
+          ctx.beginPath(); ctx.arc(x - cellSize*0.08, y - cellSize*0.08, cellSize*0.06, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+        });
+      });
+    }
+
+    // --- ROLL ENGINE ---
+    const faceRots = { 1:{x:0,y:0}, 2:{x:0,y:-180}, 3:{x:0,y:90}, 4:{x:0,y:-90}, 5:{x:90,y:0}, 6:{x:-90,y:0} };
+
+    function rollDice() {
+      if (hasRolled || isAnimating || winner) return;
+      playSound('dice'); triggerHaptic(); isAnimating = true;
+
+      diceValue = Math.floor(Math.random() * 6) + 1;
+      const cube = document.getElementById('dice-cube');
+      cube.style.transform = `rotateX(${720 + faceRots[diceValue].x}deg) rotateY(${720 + faceRots[diceValue].y}deg)`;
+
+      setTimeout(() => {
+        cube.style.transition = 'none';
+        cube.style.transform = `rotateX(${faceRots[diceValue].x}deg) rotateY(${faceRots[diceValue].y}deg)`;
+        setTimeout(() => cube.style.transition = 'transform 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.25)', 50);
+
+        hasRolled = true; isAnimating = false;
+        addLog(`🎲 ${currentPlayer} rolled ${diceValue}`);
+
+        if (diceValue === 6) {
+          consecutiveSixes++;
+          if (consecutiveSixes === 3) {
+            addLog(`⚠️ ${currentPlayer} rolled three 6s! Turn forfeited.`);
+            consecutiveSixes = 0;
+            setTimeout(switchTurn, 1000);
+            return;
+          }
+        } else {
+          consecutiveSixes = 0;
+        }
+
+        const movable = pawns[currentPlayer].filter(p => isValidMove(p, diceValue));
+        drawBoard();
+
+        if (movable.length === 0) {
+          setTimeout(switchTurn, 1000);
+        } else if (movable.length === 1 && isBotTurn()) {
+          setTimeout(() => animatePawnSteps(movable[0], diceValue), 400);
+        } else if (isBotTurn()) {
+          setTimeout(handleBotMove, 600);
+        }
+      }, 600);
+    }
+
+    function isBotTurn() {
+      const mode = document.getElementById('mode-select').value;
+      return mode === '1V_BOT' && currentPlayer !== 'RED';
+    }
+
+    // --- MULTI-LEVEL SMART AI LOGIC ---
+    function handleBotMove() {
+      const validPawns = pawns[currentPlayer].filter(p => isValidMove(p, diceValue));
+      if (!validPawns.length) return;
+
+      const difficulty = document.getElementById('ai-select').value;
+      let chosen = null;
+
+      if (difficulty === 'EASY') {
+        chosen = validPawns[Math.floor(Math.random() * validPawns.length)];
+      } else if (difficulty === 'MEDIUM') {
+        chosen = validPawns.find(p => p.isBase); // Priority 1: Exit base
+        if (!chosen) chosen = validPawns.find(p => wouldCapture(p, diceValue)); // Priority 2: Capture
+        if (!chosen) chosen = validPawns[Math.floor(Math.random() * validPawns.length)];
+      } else { // HARD AI (Risk & Threat Calculation)
+        // 1. Capture enemy if possible
+        chosen = validPawns.find(p => wouldCapture(p, diceValue));
+        // 2. Reach home goal
+        if (!chosen) chosen = validPawns.find(p => p.pos + diceValue === 56);
+        // 3. Exit base with 6
+        if (!chosen) chosen = validPawns.find(p => p.isBase);
+        // 4. Land on safe star tile
+        if (!chosen) {
+          chosen = validPawns.find(p => {
+            const absIdx = (p.pos + diceValue + startOffsets[currentPlayer]) % 52;
+            return safeTiles.includes(absIdx);
+          });
+        }
+        // 5. Default: Move pawn closest to home
+        if (!chosen) {
+          chosen = validPawns.reduce((max, p) => (p.pos > max.pos ? p : max), validPawns[0]);
+        }
+      }
+
+      animatePawnSteps(chosen, diceValue);
+    }
+
+    function wouldCapture(pawn, step) {
+      if (pawn.isBase) return false;
+      const futurePos = pawn.pos + step;
+      if (futurePos >= 51) return false;
+      const absIdx = (futurePos + startOffsets[currentPlayer]) % 52;
+      if (safeTiles.includes(absIdx)) return false;
+
+      const [targetR, targetC] = mainPath[absIdx];
+      return players.some(opp => opp !== currentPlayer && pawns[opp].some(op => {
+        if (op.isBase || op.isHome || op.pos >= 51) return false;
+        const [oR, oC] = getGridCoords(opp, op.pos, false, false, op.id);
+        return oR === targetR && oC === targetC;
+      }));
+    }
+
+    function isValidMove(pawn, step) {
+      if (pawn.isHome) return false;
+      if (pawn.isBase) return step === 6;
+      if (pawn.pos + step > 56) return false;
+
+      for (let s = 1; s <= step; s++) {
+        const checkPos = pawn.pos + s;
+        if (checkPos < 51) {
+          const absIdx = (checkPos + startOffsets[currentPlayer]) % 52;
+          const [r, c] = mainPath[absIdx];
+          let enemyCount = 0;
+          players.forEach(opp => {
+            if (opp !== currentPlayer) {
+              pawns[opp].forEach(op => {
+                if (!op.isBase && !op.isHome && op.pos < 51) {
+                  const [oR, oC] = getGridCoords(opp, op.pos, false, false, op.id);
+                  if (oR === r && oC === c) enemyCount++;
+                }
+              });
+            }
+          });
+          if (enemyCount >= 2) return false; // Blockade rule
+        }
+      }
+      return true;
+    }
+
+    // --- ANIMATED HOPPING MOVEMENT ---
+    function animatePawnSteps(pawn, steps) {
+      isAnimating = true; hoveredPawn = null; resetTimer();
+      if (pawn.isBase && steps === 6) {
+        pawn.isBase = false; pawn.pos = 0;
+        pawn.renderPos = getGridCoords(currentPlayer, 0, false, false, pawn.id);
+        playSound('step', 0); drawBoard(); finishMove(pawn, steps); return;
+      }
+
+      let remaining = steps, currentStep = 0;
+      function stepHop() {
+        if (remaining > 0) {
+          pawn.pos++;
+          pawn.renderPos = getGridCoords(currentPlayer, pawn.pos, false, false, pawn.id);
+          playSound('step', currentStep);
+          drawBoard(); remaining--; currentStep++;
+          setTimeout(stepHop, 150);
+        } else {
+          if (pawn.pos === 56) pawn.isHome = true;
+          finishMove(pawn, steps);
+        }
+      }
+      stepHop();
+    }
+
+    function finishMove(pawn, step) {
+      const absIdx = (pawn.pos + startOffsets[currentPlayer]) % 52;
+      if (!pawn.isBase && pawn.pos < 51 && safeTiles.includes(absIdx)) playSound('star');
+
+      checkCapture(pawn);
+
+      if (pawns[currentPlayer].every(p => p.isHome)) {
+        winner = currentPlayer; playSound('star');
+        confetti({ particleCount: 180, spread: 90, origin: { y: 0.6 } });
+        document.getElementById('winner-text').innerText = `🎉 ${currentPlayer} WINS! 🎉`;
+        document.getElementById('winner-modal').style.display = 'flex';
+        isAnimating = false; drawBoard(); return;
+      }
+
+      isAnimating = false; drawBoard();
+      if (step === 6) {
+        hasRolled = false; resetTimer();
+        addLog(`🌟 ${currentPlayer} rolled a 6! Extra roll.`);
+        if (isBotTurn()) setTimeout(rollDice, 600);
+      } else {
+        switchTurn();
+      }
+    }
+
+    function checkCapture(pawn) {
+      if (pawn.isBase || pawn.isHome || pawn.pos >= 51) return;
+      const absIdx = (pawn.pos + startOffsets[currentPlayer]) % 52;
+      if (safeTiles.includes(absIdx)) return;
+
+      const [pRow, pCol] = getGridCoords(currentPlayer, pawn.pos, false, false, pawn.id);
+
+      players.forEach(opp => {
+        if (opp === currentPlayer) return;
+        pawns[opp].forEach(op => {
+          if (!op.isBase && !op.isHome && op.pos < 51) {
+            const [oR, oC] = getGridCoords(opp, op.pos, false, false, op.id);
+            if (pRow === oR && pCol === oC) {
+              op.isBase = true; op.pos = -1;
+              op.renderPos = getGridCoords(opp, -1, true, false, op.id);
+              playSound('capture'); triggerHaptic(); triggerShake();
+              addLog(`⚔️ ${currentPlayer} captured ${opp}'s pawn!`);
+            }
+          }
+        });
+      });
+    }
+
+    function switchTurn() {
+      document.getElementById(`card-${currentPlayer}`).className = 'player-card';
+      playerIdx = (playerIdx + 1) % players.length;
+      currentPlayer = players[playerIdx];
+      hasRolled = false; updateTurnUI(); resetTimer(); drawBoard();
+
+      if (isBotTurn()) setTimeout(rollDice, 800);
+    }
+
+    function updateTurnUI() {
+      const turnText = document.getElementById('turn-text');
+      turnText.innerText = `${currentPlayer.charAt(0) + currentPlayer.slice(1).toLowerCase()}'s Turn`;
+      turnText.style.color = colorHex[currentPlayer];
+      document.getElementById(`card-${currentPlayer}`).className = `player-card active-${currentPlayer.toLowerCase()}`;
+    }
+
+    // --- CANVAS TOUCH & HOVER INTERACTION ---
+    function handlePointerSelect(clientX, clientY) {
+      if (!hasRolled || isAnimating || winner || isBotTurn()) return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = (clientX - rect.left) * (canvas.width / rect.width);
+      const clickY = (clientY - rect.top) * (canvas.height / rect.height);
+
+      const col = Math.floor(clickX / cellSize), row = Math.floor(clickY / cellSize);
+
+      const clickedPawn = pawns[currentPlayer].find(p => {
+        const [rR, rC] = p.renderPos;
+        const [gR, gC] = getGridCoords(currentPlayer, p.pos, p.isBase, p.isHome, p.id);
+        
+        const isClickOnRender = Math.abs(rR - row) < 1.2 && Math.abs(rC - col) < 1.2;
+        const isClickOnGrid = (gR === row && gC === col);
+        
+        return isClickOnRender || isClickOnGrid;
+      });
+
+      if (clickedPawn && isValidMove(clickedPawn, diceValue)) {
+        animatePawnSteps(clickedPawn, diceValue);
+      }
+    }
+
+    canvas.addEventListener('click', (e) => handlePointerSelect(e.clientX, e.clientY));
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!hasRolled || isAnimating || winner || isBotTurn()) return;
+      const rect = canvas.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+      const col = Math.floor(clickX / cellSize), row = Math.floor(clickY / cellSize);
+
+      hoveredPawn = pawns[currentPlayer].find(p => {
+        const [rR, rC] = p.renderPos;
+        return Math.abs(rR - row) < 1.2 && Math.abs(rC - col) < 1.2;
+      });
+      drawBoard();
+    });
+
+    canvas.addEventListener('mouseleave', () => { hoveredPawn = null; drawBoard(); });
+
+    resetGame();
+  </script>
+</body>
+</html>
